@@ -1,5 +1,6 @@
 param(
-    [int]$Port = 8080
+    [int]$Port = 8080,
+    [switch]$OpenBrowser
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,11 +17,28 @@ $mimeTypes = @{
     '.ico'  = 'image/x-icon'
 }
 
-$listener = New-Object System.Net.HttpListener
-$prefix = "http://localhost:$Port/"
-$listener.Prefixes.Add($prefix)
-$listener.Start()
+$listener = $null
+$prefix = $null
+$boundPort = $null
+for ($p = $Port; $p -le ($Port + 20); $p++) {
+    $cand = New-Object System.Net.HttpListener
+    $candPrefix = "http://localhost:$p/"
+    $cand.Prefixes.Add($candPrefix)
+    try {
+        $cand.Start()
+        $listener = $cand
+        $prefix = $candPrefix
+        $boundPort = $p
+        break
+    } catch {
+        $cand.Close()
+        if ($p -eq ($Port + 20)) { throw }
+    }
+}
 Write-Host "GENESIS server listening at $prefix (root: $root)"
+if ($OpenBrowser) {
+    Start-Process $prefix
+}
 
 try {
     while ($listener.IsListening) {

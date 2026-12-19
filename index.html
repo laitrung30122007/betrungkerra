@@ -153,6 +153,18 @@
   <div id="new-world-modal" class="modal-backdrop" hidden></div>
 
   <pre id="selftest-result" hidden></pre>
+  <script>
+    if (window.location.protocol === 'file:') {
+      var box = document.createElement('div');
+      box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(11,20,32,0.92);color:#e8eef5;font-family:"Segoe UI",sans-serif;padding:24px;text-align:center;';
+      box.innerHTML = '<div style="max-width:460px;padding:20px 24px;border-radius:10px;background:#142030;border:1px solid #f08d85;">'
+        + '<h2 style="margin:0 0 10px;color:#ffd166;font-size:18px;">Không thể chạy trực tiếp từ tệp file://</h2>'
+        + '<p style="margin:0 0 12px;line-height:1.5;color:#d7e5f2;">Trình duyệt chặn nạp module JavaScript khi mở trực tiếp <b>F:\\WB\\index.html</b>.</p>'
+        + '<p style="margin:0;line-height:1.5;color:#7ee0b8;">Hãy đóng tab này và nhấp đúp vào tệp <b>F:\\WB\\start.bat</b> để mở game đúng cách.</p>'
+        + '</div>';
+      document.body.appendChild(box);
+    }
+  </script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>
