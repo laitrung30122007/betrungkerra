@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GENESIS — Mô Phỏng Thế Giới Sống</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="world-canvas"></canvas>
+
+  <div class="hud-top-bar">
+    <!-- Thanh trạng thái trên -->
+    <header class="hud-panel hud-top-left" aria-label="Thống kê thế giới">
+      <div class="brand">GENESIS</div>
+      <div class="stat-group">
+        <span class="stat" id="stat-time">Năm 1 · Ngày 1</span>
+        <span class="divider">|</span>
+        <span class="stat species-human" title="Người">Người: <strong id="stat-human">0</strong></span>
+        <span class="stat species-herbivore" title="Tổng động vật">Động vật: <strong id="stat-animals">0</strong></span>
+        <span class="divider">|</span>
+        <span class="stat mono" id="stat-perf">0 FPS · 0.0 ms</span>
+      </div>
+    </header>
+
+    <!-- Điều khiển tốc độ & camera -->
+    <aside class="hud-panel hud-top-right" aria-label="Tốc độ và camera">
+      <div class="btn-row" id="speed-controls">
+        <button type="button" class="btn" data-speed="0" title="Tạm dừng (Space)">❚❚</button>
+        <button type="button" class="btn active" data-speed="1" title="Tốc độ 1x (Phím 1)">1x</button>
+        <button type="button" class="btn" data-speed="2" title="Tốc độ 2x (Phím 2)">2x</button>
+        <button type="button" class="btn" data-speed="5" title="Tốc độ 5x (Phím 3)">5x</button>
+      </div>
+      <span class="divider">|</span>
+      <div class="btn-row">
+        <button type="button" class="btn" id="btn-civs" title="Xem các nền văn minh">Văn minh (<strong id="stat-civs">0</strong>)</button>
+        <button type="button" class="btn" id="btn-eco" title="Hệ sinh thái & các loài động vật">Sinh thái</button>
+        <button type="button" class="btn" id="btn-history" title="Biên niên sử thế giới">Lịch sử</button>
+        <button type="button" class="btn" id="btn-progress" title="Cột mốc tiến trình & mở khóa">Tiến trình (<strong id="stat-progress">1/6</strong>)</button>
+        <button type="button" class="btn" id="btn-save-modal" title="Lưu, tải thế giới & đo hiệu năng">Lưu/Tải</button>
+        <button type="button" class="btn" id="btn-zoom-out" title="Thu nhỏ">-</button>
+        <button type="button" class="btn" id="btn-zoom-in" title="Phóng to">+</button>
+        <button type="button" class="btn" id="btn-fit-world" title="Xem toàn bản đồ">Toàn bản đồ</button>
+        <button type="button" class="btn btn-accent" id="btn-new-world" title="Sinh thế giới mới">Thế giới mới</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Thanh chuyển lớp bản đồ (Map Overlays / Lens) -->
+  <div class="hud-panel overlay-bar" id="overlay-bar" aria-label="Lớp bản đồ">
+    <span class="overlay-label">Lớp:</span>
+    <button type="button" class="btn active" data-overlay="none" title="Bản đồ mặc định">Mặc định</button>
+    <button type="button" class="btn" data-overlay="territory" title="Lãnh thổ & Ngoại giao">Lãnh thổ</button>
+    <button type="button" class="btn" data-overlay="food" title="Mật độ lương thực">Lương thực</button>
+    <button type="button" class="btn" data-overlay="mineral" title="Trữ lượng khoáng sản">Khoáng sản</button>
+    <button type="button" class="btn" data-overlay="danger" title="Độ nguy hiểm, dịch bệnh & mặt trận">Nguy hiểm</button>
+    <span class="overlay-legend" id="overlay-legend" hidden></span>
+  </div>
+
+  <!-- Bảng nền văn minh -->
+  <aside id="civ-panel" class="hud-panel civ-panel" aria-label="Nền văn minh" hidden></aside>
+
+  <!-- Bảng hệ sinh thái -->
+  <aside id="eco-panel" class="hud-panel eco-panel" aria-label="Hệ sinh thái" hidden></aside>
+
+  <!-- Bảng lịch sử thế giới -->
+  <aside id="history-panel" class="hud-panel history-panel" aria-label="Lịch sử thế giới" hidden></aside>
+
+  <!-- Bảng tiến trình & quyền năng -->
+  <aside id="progress-panel" class="hud-panel progress-panel" aria-label="Tiến trình thế giới" hidden></aside>
+
+  <!-- Bảng hồ sơ NPC / chọn khu vực -->
+  <aside id="inspector-panel" class="hud-panel inspector-panel" aria-label="Hồ sơ NPC" hidden></aside>
+
+  <!-- Thông báo mở khóa -->
+  <div id="toast-banner" class="toast-banner" hidden></div>
+
+  <!-- Tooltip ô bản đồ -->
+  <div class="hud-panel hud-bottom-left mono" id="tile-tooltip">
+    Di chuột lên bản đồ · Kéo chuột phải để di chuyển · Lăn để zoom
+  </div>
+
+  <!-- Thanh công cụ kiểu WorldBox (tab trên + ô vuông tên trên / icon dưới) -->
+  <nav class="hud-panel hud-bottom-center wb-dock" id="tool-dock" aria-label="Công cụ thế giới">
+    <div id="tool-buttons" class="wb-dock-inner">
+      <div class="dock-tabs">
+        <button type="button" class="btn tool-btn dock-tab active" data-tool="pan" title="Quan sát / Kéo bản đồ">Quan sát</button>
+        <button type="button" class="btn cat-btn dock-tab active" data-cat="terrain">Địa hình</button>
+        <button type="button" class="btn cat-btn dock-tab" data-cat="mineral">Khoáng sản</button>
+        <button type="button" class="btn cat-btn dock-tab" data-cat="spawn">Sinh vật</button>
+        <button type="button" class="btn cat-btn dock-tab" data-cat="power">Quyền năng</button>
+        <div class="brush-group dock-brush" id="brush-controls" title="Cỡ cọ địa hình">
+          <span class="brush-label">Cọ:</span>
+          <button type="button" class="btn brush-btn" data-brush="1">1</button>
+          <button type="button" class="btn brush-btn active" data-brush="3">3</button>
+          <button type="button" class="btn brush-btn" data-brush="5">5</button>
+        </div>
+      </div>
+
+      <div class="dock-tray">
+        <div class="tool-strip" data-tool-group="terrain">
+          <button type="button" class="wb-tile tool-btn" data-tool="terrain:0"><span class="tile-label">Biển sâu</span><span class="tile-icon" data-icon-kind="terrain" data-icon-key="0"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="terrain:1"><span class="tile-label">Nước nông</span><span class="tile-icon" data-icon-kind="terrain" data-icon-key="1"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="terrain:2"><span class="tile-label">Cát/Đất</span><span class="tile-icon" data-icon-kind="terrain" data-icon-key="2"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="terrain:3"><span class="tile-label">Cỏ</span><span class="tile-icon" data-icon-kind="terrain" data-icon-key="3"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="terrain:4"><span class="tile-label">Rừng</span><span class="tile-icon" data-icon-kind="terrain" data-icon-key="4"></span></button>
+        </div>
+
+        <div class="tool-strip" data-tool-group="mineral" hidden>
+          <button type="button" class="wb-tile tool-btn" data-tool="mineral:1"><span class="tile-label">Đá</span><span class="tile-icon" data-icon-kind="mineral" data-icon-key="1"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="mineral:2"><span class="tile-label">Than</span><span class="tile-icon" data-icon-kind="mineral" data-icon-key="2"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="mineral:3"><span class="tile-label">Đồng</span><span class="tile-icon" data-icon-kind="mineral" data-icon-key="3"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="mineral:4"><span class="tile-label">Sắt</span><span class="tile-icon" data-icon-kind="mineral" data-icon-key="4"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="mineral:5"><span class="tile-label">Vàng</span><span class="tile-icon" data-icon-kind="mineral" data-icon-key="5"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="mineral:6"><span class="tile-label">Pha lê</span><span class="tile-icon" data-icon-kind="mineral" data-icon-key="6"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="mineral:0"><span class="tile-label">Xóa mỏ</span><span class="tile-icon" data-icon-kind="mineral" data-icon-key="0"></span></button>
+        </div>
+
+        <div class="tool-strip" data-tool-group="spawn" hidden>
+          <button type="button" class="wb-tile tool-btn" data-tool="spawn:human"><span class="tile-label">Người</span><span class="tile-icon" data-icon-kind="spawn" data-icon-key="human"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="spawn:deer"><span class="tile-label">Hươu</span><span class="tile-icon" data-icon-kind="spawn" data-icon-key="deer"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="spawn:rabbit"><span class="tile-label">Thỏ</span><span class="tile-icon" data-icon-kind="spawn" data-icon-key="rabbit"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="spawn:boar"><span class="tile-label">Lợn rừng</span><span class="tile-icon" data-icon-kind="spawn" data-icon-key="boar"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="spawn:cow"><span class="tile-label">Bò</span><span class="tile-icon" data-icon-kind="spawn" data-icon-key="cow"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="spawn:pig"><span class="tile-label">Lợn</span><span class="tile-icon" data-icon-kind="spawn" data-icon-key="pig"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="spawn:chicken"><span class="tile-label">Gà</span><span class="tile-icon" data-icon-kind="spawn" data-icon-key="chicken"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="spawn:fox"><span class="tile-label">Cáo</span><span class="tile-icon" data-icon-kind="spawn" data-icon-key="fox"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="spawn:wolf"><span class="tile-label">Sói</span><span class="tile-icon" data-icon-kind="spawn" data-icon-key="wolf"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="spawn:bear"><span class="tile-label">Gấu</span><span class="tile-icon" data-icon-kind="spawn" data-icon-key="bear"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="spawn:bird"><span class="tile-label">Chim</span><span class="tile-icon" data-icon-kind="spawn" data-icon-key="bird"></span></button>
+          <button type="button" class="wb-tile tool-btn" data-tool="spawn:fish"><span class="tile-label">Cá</span><span class="tile-icon" data-icon-kind="spawn" data-icon-key="fish"></span></button>
+        </div>
+
+        <div class="tool-strip" data-tool-group="power" hidden>
+          <button type="button" class="wb-tile tool-btn power-btn" data-tool="power:rain" data-power="rain"><span class="tile-label">Mưa</span><span class="tile-icon" data-icon-kind="power" data-icon-key="rain"></span><span class="tile-badge" hidden></span></button>
+          <button type="button" class="wb-tile tool-btn power-btn" data-tool="power:bless" data-power="bless"><span class="tile-label">Ban phước</span><span class="tile-icon" data-icon-kind="power" data-icon-key="bless"></span><span class="tile-badge" hidden></span></button>
+          <button type="button" class="wb-tile tool-btn power-btn" data-tool="power:drought" data-power="drought"><span class="tile-label">Hạn hán</span><span class="tile-icon" data-icon-kind="power" data-icon-key="drought"></span><span class="tile-badge" hidden></span></button>
+          <button type="button" class="wb-tile tool-btn power-btn" data-tool="power:inspire" data-power="inspire"><span class="tile-label">Cảm hứng</span><span class="tile-icon" data-icon-kind="power" data-icon-key="inspire"></span><span class="tile-badge" hidden></span></button>
+          <button type="button" class="wb-tile tool-btn power-btn" data-tool="power:meteor" data-power="meteor"><span class="tile-label">Thiên thạch</span><span class="tile-icon" data-icon-kind="power" data-icon-key="meteor"></span><span class="tile-badge" hidden></span></button>
+          <button type="button" class="wb-tile tool-btn power-btn" data-tool="power:harmony" data-power="harmony"><span class="tile-label">Hòa hợp</span><span class="tile-icon" data-icon-kind="power" data-icon-key="harmony"></span><span class="tile-badge" hidden></span></button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Modal Cây gia đình -->
+  <div id="family-modal" class="modal-backdrop" hidden></div>
+
+  <!-- Modal Lưu/Tải & Đo hiệu năng -->
+  <div id="save-modal" class="modal-backdrop" hidden></div>
+
+  <!-- Modal Tạo thế giới mới -->
+  <div id="new-world-modal" class="modal-backdrop" hidden></div>
+
+  <pre id="selftest-result" hidden></pre>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
